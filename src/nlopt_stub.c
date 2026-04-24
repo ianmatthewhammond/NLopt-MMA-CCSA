@@ -210,6 +210,17 @@ nlopt_result nlopt_optimize_limited(nlopt_opt opt, double *x, double *minf, int 
     if (!opt || !opt->f) return NLOPT_INVALID_ARGS;
     if (opt->algorithm != NLOPT_LD_LBFGS) return NLOPT_INVALID_ARGS;
 
+    /* Zero-dimensional dual problem: trivially "solved".
+       Dispatching to luksan_plis with n=0 is unsafe — plis.c's auto-sized
+       memory path does `MEMAVAIL/n` (integer division), which traps as
+       SIGFPE on x86_64 and silently returns 0 on aarch64. In MMA the
+       dual-solve result `*minf` is not consumed after this call
+       (mma.c re-evaluates via dual_func), so returning 0 is correct. */
+    if (opt->n == 0) {
+        if (minf) *minf = 0.0;
+        return NLOPT_SUCCESS;
+    }
+
     int nevals = 0;
     int force_stop = 0;
     int effective_maxeval = opt->maxeval;
