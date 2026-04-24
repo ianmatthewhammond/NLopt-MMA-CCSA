@@ -1,5 +1,7 @@
 module Mmaccsa
 
+using Libdl
+
 export NLOPT_LD_LBFGS, ccsa_quadratic_minimize, free_state!, make_stop,
        mma_minimize, nlopt_create, nlopt_destroy, nlopt_stopping,
        nlopt_constraint, load_state, save_state
@@ -29,7 +31,7 @@ struct nlopt_constraint
     tol::Ptr{Cdouble}
 end
 
-const libmmaccsa = joinpath(@__DIR__, "build", "libmmaccsa.dylib")
+const libmmaccsa = joinpath(@__DIR__, "build", "libmmaccsa." * Libdl.dlext)
 const NLOPT_LD_LBFGS = 11
 
 function nlopt_create(algorithm::Integer, n::Integer)
