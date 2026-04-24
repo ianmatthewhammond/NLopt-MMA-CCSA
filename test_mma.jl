@@ -72,17 +72,19 @@ end
 function constrained_smoke()
     tol = [0.0]
     constraints = [Mmaccsa.nlopt_constraint(1, CONSTRAINT_C, C_NULL, C_NULL, C_NULL, pointer(tol))]
-    fc_ptr = pointer(constraints)
     state = Ref{Ptr{Cvoid}}(C_NULL)
 
-    ret, minf, x = run_algorithm(:mma, [0.8, 0.8], 30; state_ref=state, fc_ptr=fc_ptr, m=1)
-    try
-        @test ret > 0
-        @test isfinite(minf)
-        @test all(-2.0 .<= x .<= 2.0)
-        @test state[] != C_NULL
-    finally
-        Mmaccsa.free_state!(state)
+    GC.@preserve tol constraints begin
+        fc_ptr = pointer(constraints)
+        ret, minf, x = run_algorithm(:mma, [0.8, 0.8], 30; state_ref=state, fc_ptr=fc_ptr, m=1)
+        try
+            @test ret > 0
+            @test isfinite(minf)
+            @test all(-2.0 .<= x .<= 2.0)
+            @test state[] != C_NULL
+        finally
+            Mmaccsa.free_state!(state)
+        end
     end
 end
 
