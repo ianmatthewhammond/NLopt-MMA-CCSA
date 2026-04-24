@@ -1,0 +1,240 @@
+#include "nlopt.h"
+#include "nlopt-util.h"
+#include "luksan.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+#include <stdarg.h>
+#include <string.h>
+
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <sys/time.h>
+#endif
+
+double nlopt_seconds(void) {
+#ifdef _WIN32
+    static double f = 0.0;
+    LARGE_INTEGER t;
+    if (f == 0.0) {
+        LARGE_INTEGER freq;
+        QueryPerformanceFrequency(&freq);
+        f = 1.0 / (double)freq.QuadPart;
+    }
+    QueryPerformanceCounter(&t);
+    return (double)t.QuadPart * f;
+#else
+    struct timeval tv;
+    gettimeofday(&tv, NULL);
+    return tv.tv_sec + tv.tv_usec * 1e-6;
+#endif
+}
+
+int nlopt_isnan(double x) {
+#if defined(isnan)
+    return isnan(x);
+#else
+    return x != x;
+#endif
+}
+
+int nlopt_isinf(double x) {
+#if defined(isinf)
+    return isinf(x);
+#else
+    return !nlopt_isnan(x) && nlopt_isnan(x - x);
+#endif
+}
+
+int nlopt_stop_forced(const nlopt_stopping *stop) {
+    if (stop->force_stop && *(stop->force_stop)) return 1;
+    return 0;
+}
+
+int nlopt_stop_evals(const nlopt_stopping *stop) {
+    if (stop->maxeval > 0 && *(stop->nevals_p) >= stop->maxeval) return 1;
+    return 0;
+}
+
+int nlopt_stop_time(const nlopt_stopping *stop) {
+    if (stop->maxtime > 0 && nlopt_seconds() - stop->start >= stop->maxtime) return 1;
+    return 0;
+}
+
+int nlopt_stop_ftol(const nlopt_stopping *stop, double f, double oldf) {
+    if (stop->ftol_rel > 0 && fabs(f - oldf) < stop->ftol_rel * (fabs(f) > fabs(oldf) ? fabs(f) : fabs(oldf))) return 1;
+    if (stop->ftol_abs > 0 && fabs(f - oldf) < stop->ftol_abs) return 1;
+    return 0;
+}
+
+int nlopt_stop_x(const nlopt_stopping *stop, const double *x, const double *oldx) {
+    unsigned i;
+    int enabled = stop->xtol_rel > 0 || stop->xtol_abs;
+    if (!enabled) return 0;
+    for (i = 0; i < stop->n; ++i) {
+        if (stop->xtol_rel > 0 && fabs(x[i] - oldx[i]) >= stop->xtol_rel * (fabs(x[i]) > fabs(oldx[i]) ? fabs(x[i]) : fabs(oldx[i]))) return 0;
+        if (stop->xtol_abs && fabs(x[i] - oldx[i]) >= stop->xtol_abs[i]) return 0;
+    }
+    return 1;
+}
+
+int nlopt_stop_dx(const nlopt_stopping *stop, const double *x, const double *dx) {
+    unsigned i;
+    for (i = 0; i < stop->n; ++i) {
+        double tol = stop->xtol_rel * (stop->x_weights ? stop->x_weights[i] : 1.0) * fabs(x[i]);
+        if (stop->xtol_abs && stop->xtol_abs[i] > tol) tol = stop->xtol_abs[i];
+        if (fabs(dx[i]) >= tol) return 0;
+    }
+    return stop->xtol_rel > 0 || stop->xtol_abs;
+}
+
+void nlopt_stop_msg(const nlopt_stopping *s, const char *format, ...) {
+    /* stub */
+}
+
+unsigned nlopt_count_constraints(unsigned p, const nlopt_constraint *c) {
+    unsigned i, count = 0;
+    for (i = 0; i < p; ++i) count += c[i].m;
+    return count;
+}
+
+void nlopt_eval_constraint(double *result, double *grad, const nlopt_constraint *c, unsigned n, const double *x) {
+    if (c->f) {
+        result[0] = c->f(n, x, grad, c->f_data);
+    } else if (c->mf) {
+        c->mf(c->m, result, n, x, grad, c->f_data); /* Simplified */
+    }
+}
+
+/* Dual Optimizer Dummy implementation */
+
+struct nlopt_opt_s {
+    unsigned n;
+    nlopt_algorithm algorithm;
+    nlopt_func f;
+    void *f_data;
+    double *lb;
+    double *ub;
+    double stopval;
+    double ftol_rel;
+    double ftol_abs;
+    double xtol_rel;
+    double *xtol_abs;
+    double maxtime;
+    int vector_storage;
+    double tolg;
+    int maxeval;
+};
+
+unsigned nlopt_get_dimension(nlopt_opt opt) {
+    return opt ? opt->n : 0;
+}
+
+nlopt_result nlopt_set_min_objective(nlopt_opt opt, nlopt_func f, void *f_data) {
+    if (opt) { opt->f = f; opt->f_data = f_data; }
+    return NLOPT_SUCCESS;
+}
+
+nlopt_result nlopt_set_lower_bounds(nlopt_opt opt, const double *lb) {
+    if (opt && opt->lb) {
+        unsigned i;
+        for (i = 0; i < opt->n; ++i) opt->lb[i] = lb[i];
+    }
+    return NLOPT_SUCCESS;
+}
+
+nlopt_result nlopt_set_upper_bounds(nlopt_opt opt, const double *ub) {
+    if (opt && opt->ub) {
+        unsigned i;
+        for (i = 0; i < opt->n; ++i) opt->ub[i] = ub[i];
+    }
+    return NLOPT_SUCCESS;
+}
+
+nlopt_result nlopt_set_stopval(nlopt_opt opt, double stopval) {
+    if (opt) opt->stopval = stopval;
+    return NLOPT_SUCCESS;
+}
+
+nlopt_result nlopt_remove_inequality_constraints(nlopt_opt opt) { return NLOPT_SUCCESS; }
+nlopt_result nlopt_remove_equality_constraints(nlopt_opt opt) { return NLOPT_SUCCESS; }
+
+nlopt_opt nlopt_create(nlopt_algorithm algorithm, unsigned n) {
+    unsigned i;
+    nlopt_opt opt = (nlopt_opt)malloc(sizeof(struct nlopt_opt_s));
+    if (opt) {
+        opt->n = n; opt->algorithm = algorithm; opt->f = NULL; opt->f_data = NULL;
+        opt->stopval = -HUGE_VAL; opt->ftol_rel = 1e-14; opt->ftol_abs = 0.0;
+        opt->xtol_rel = 0.0; opt->maxtime = 0.0; opt->maxeval = 100000;
+        opt->vector_storage = 0; opt->tolg = 0.0;
+        opt->lb = n ? (double *)malloc(n * sizeof(double)) : NULL;
+        opt->ub = n ? (double *)malloc(n * sizeof(double)) : NULL;
+        opt->xtol_abs = n ? (double *)calloc(n, sizeof(double)) : NULL;
+        if (n && (!opt->lb || !opt->ub || !opt->xtol_abs)) {
+            free(opt->lb);
+            free(opt->ub);
+            free(opt->xtol_abs);
+            free(opt);
+            return NULL;
+        }
+        for (i = 0; i < n; ++i) {
+            opt->lb[i] = -HUGE_VAL;
+            opt->ub[i] = HUGE_VAL;
+        }
+    }
+    return opt;
+}
+nlopt_algorithm nlopt_get_algorithm(nlopt_opt opt) { return opt ? opt->algorithm : NLOPT_LD_LBFGS; }
+nlopt_result nlopt_add_inequality_mconstraint(nlopt_opt opt, unsigned m, nlopt_mfunc fc, void *fc_data, const double *tol) { return NLOPT_SUCCESS; }
+nlopt_result nlopt_set_ftol_rel(nlopt_opt opt, double tol) { if (opt) opt->ftol_rel = tol; return NLOPT_SUCCESS; }
+double nlopt_get_ftol_rel(nlopt_opt opt) { return opt ? opt->ftol_rel : 0.0; }
+nlopt_result nlopt_set_ftol_abs(nlopt_opt opt, double tol) { if (opt) opt->ftol_abs = tol; return NLOPT_SUCCESS; }
+double nlopt_get_ftol_abs(nlopt_opt opt) { return opt ? opt->ftol_abs : 0.0; }
+nlopt_result nlopt_set_xtol_rel(nlopt_opt opt, double tol) { if (opt) opt->xtol_rel = tol; return NLOPT_SUCCESS; }
+double nlopt_get_xtol_rel(nlopt_opt opt) { return opt ? opt->xtol_rel : 0.0; }
+nlopt_result nlopt_set_xtol_abs1(nlopt_opt opt, double tol) {
+    if (opt && opt->xtol_abs) {
+        unsigned i;
+        for (i = 0; i < opt->n; ++i) opt->xtol_abs[i] = tol;
+    }
+    return NLOPT_SUCCESS;
+}
+nlopt_result nlopt_set_maxeval(nlopt_opt opt, int maxeval) { if (opt) opt->maxeval = maxeval; return NLOPT_SUCCESS; }
+int nlopt_get_maxeval(nlopt_opt opt) { return opt ? opt->maxeval : 0; }
+nlopt_result nlopt_set_maxtime(nlopt_opt opt, double maxtime) { if (opt) opt->maxtime = maxtime; return NLOPT_SUCCESS; }
+double nlopt_get_maxtime(nlopt_opt opt) { return opt ? opt->maxtime : 0.0; }
+void nlopt_destroy(nlopt_opt opt) { if (opt) { free(opt->lb); free(opt->ub); free(opt->xtol_abs); free(opt); } }
+
+nlopt_result nlopt_optimize_limited(nlopt_opt opt, double *x, double *minf, int maxevals, double maxtime) {
+    if (!opt || !opt->f) return NLOPT_INVALID_ARGS;
+    if (opt->algorithm != NLOPT_LD_LBFGS) return NLOPT_INVALID_ARGS;
+
+    int nevals = 0;
+    int force_stop = 0;
+    int effective_maxeval = opt->maxeval;
+    double effective_maxtime = opt->maxtime;
+    nlopt_stopping stop;
+
+    if (effective_maxeval <= 0 || (maxevals > 0 && maxevals < effective_maxeval))
+        effective_maxeval = maxevals;
+    if (effective_maxtime <= 0 || (maxtime > 0 && maxtime < effective_maxtime))
+        effective_maxtime = maxtime;
+
+    stop.n = opt->n;
+    stop.minf_max = opt->stopval;
+    stop.ftol_rel = opt->ftol_rel;
+    stop.ftol_abs = opt->ftol_abs;
+    stop.xtol_rel = opt->xtol_rel;
+    stop.xtol_abs = opt->xtol_abs;
+    stop.x_weights = NULL;
+    stop.nevals_p = &nevals;
+    stop.maxeval = effective_maxeval;
+    stop.maxtime = effective_maxtime;
+    stop.start = nlopt_seconds();
+    stop.force_stop = &force_stop;
+    stop.stop_msg = NULL;
+
+    return luksan_plis((int) opt->n, opt->f, opt->f_data, opt->lb, opt->ub,
+                       x, minf, &stop, opt->vector_storage, opt->tolg);
+}

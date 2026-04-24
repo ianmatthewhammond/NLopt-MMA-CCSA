@@ -1,0 +1,78 @@
+This repository is a compiled work combining code under two licenses.
+
+================================================================================
+Project-added code (MIT)
+================================================================================
+
+Files written for this repository — specifically:
+    src/mma_state.c
+    src/nlopt_stub.c
+    src/nlopt.h            (minimal NLopt-compatible type subset)
+    src/nlopt-util.h       (minimal NLopt-compatible utility subset)
+    src/mma.h              (mma_state_* API additions)
+    Mmaccsa.jl
+    test_mma.jl
+    test_upstream.jl
+    test_parity.jl
+    test_process_checkpoint.jl
+    CMakeLists.txt
+
+are released under the MIT License:
+
+    Copyright (c) 2026 Ian Hammond
+
+    Permission is hereby granted, free of charge, to any person obtaining
+    a copy of this software and associated documentation files (the
+    "Software"), to deal in the Software without restriction, including
+    without limitation the rights to use, copy, modify, merge, publish,
+    distribute, sublicense, and/or sell copies of the Software, and to
+    permit persons to whom the Software is furnished to do so, subject to
+    the following conditions:
+
+    The above copyright notice and this permission notice shall be
+    included in all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+    EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+    MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+    IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+    CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+    TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+    SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+================================================================================
+Vendored NLopt MMA/CCSAQ core (MIT)
+================================================================================
+
+Files vendored from the NLopt project (https://github.com/stevengj/nlopt):
+    src/mma.c
+    src/ccsa_quadratic.c
+
+These retain their upstream MIT license header — Copyright (c) 2007-2014
+Massachusetts Institute of Technology. Local modifications (notably the
+`checkpoint_state` parameter and `mma_state_*` integration) were made for
+this repository and are dual-covered by the MIT notice above.
+
+================================================================================
+Vendored Luksan L-BFGS subroutines (LGPL-2.1-or-later)
+================================================================================
+
+Files vendored from NLopt's Luksan subdirectory:
+    src/luksan/luksan.h
+    src/luksan/plis.c      (PLIS: limited-memory variable-metric L-BFGS)
+    src/luksan/mssubs.c    (supporting routines used by PLIS)
+    src/luksan/pssubs.c    (supporting routines used by PLIS)
+
+Copyright Ladislav Luksan (2007), with supporting modifications. Licensed
+under the GNU Lesser General Public License, version 2.1 or any later
+version. See src/luksan/COPYRIGHT for the original upstream notice.
+
+The subroutines PBUN, PNEW, PVAR, PSEN (Copyright ACM 2001, "Not for
+redistribution") are *not* included in this vendoring. Only PLIS and its
+transitive dependencies are present.
+
+Combining LGPL-covered code with the rest of this repository produces an
+LGPL-combined shared library. Distributing a binary built from this source
+triggers the usual LGPL obligations (source availability, relinking rights,
+etc.). For private internal use no distribution occurs and the LGPL adds
+no practical burden.
