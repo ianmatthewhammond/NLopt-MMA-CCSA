@@ -224,6 +224,8 @@ nlopt_result mma_minimize(unsigned n, nlopt_func f, void *f_data,
          feasible = state->feasible;
          fcur = state->fcur;
          *minf = state->minf;
+         dd.fval = state->minf;  /* dual_func consumes dd.fval; not initialized
+                                    elsewhere on the resume path */
          state_ready = 1;
          goto configure_dual;
      }
@@ -273,6 +275,9 @@ nlopt_result mma_minimize(unsigned n, nlopt_func f, void *f_data,
 	but this is easier to implement and at least as efficient. */
      if (!feasible)
 	  for (i = 0; i < m; ++i) dual_ub[i] = 1e40;
+
+     if (state_ready)
+	  mma_state_save(state, rho, 0, infeasibility, feasible, fcur, *minf);
 
 configure_dual:
      nlopt_set_min_objective(dual_opt, dual_func, &dd);
@@ -384,7 +389,6 @@ configure_dual:
 
 	       }
 	       if (nlopt_stop_forced(stop)) ret = NLOPT_FORCED_STOP;
-	       else if (nlopt_stop_evals(stop)) ret = NLOPT_MAXEVAL_REACHED;
 	       else if (nlopt_stop_time(stop)) ret = NLOPT_MAXTIME_REACHED;
 	       else if (feasible && *minf < stop->minf_max)
 		    ret = NLOPT_MINF_MAX_REACHED;
@@ -435,6 +439,8 @@ configure_dual:
 		    printf("                 MMA sigma[%u] -> %g\n",
 			   j, sigma[j]);
 	  }
+	  if (state_ready)
+	       mma_state_save(state, rho, k, infeasibility, feasible, fcur, *minf);
      }
 
  done:
