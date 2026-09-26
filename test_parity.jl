@@ -32,10 +32,10 @@ function emit_results(mode::String)
 
     function run_standalone(case, alg::Symbol)
         x = copy(case.x0)
-        stop, _ = Base.invokelatest(Main.Mmaccsa.make_stop, length(x), case.maxeval)
+        stop, nevals = Base.invokelatest(Main.Mmaccsa.make_stop, length(x), case.maxeval)
         dual_opt = Base.invokelatest(Main.Mmaccsa.nlopt_create, Main.Mmaccsa.NLOPT_LD_LBFGS, 0)
         state = Ref{Ptr{Cvoid}}(C_NULL)
-        try
+        GC.@preserve nevals try
             if alg === :mma
                 return Base.invokelatest(
                     Main.Mmaccsa.mma_minimize,

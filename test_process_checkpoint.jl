@@ -21,9 +21,9 @@ function run_algorithm(algorithm::Symbol, x0::Vector{Float64}, maxeval::Integer;
     x = copy(x0)
     lb = fill(-2.0, length(x))
     ub = fill(2.0, length(x))
-    stop, _ = Mmaccsa.make_stop(length(x), maxeval)
+    stop, nevals = Mmaccsa.make_stop(length(x), maxeval)
     dual_opt = Mmaccsa.nlopt_create(Mmaccsa.NLOPT_LD_LBFGS, 0)
-    try
+    GC.@preserve nevals try
         if algorithm === :mma
             return Mmaccsa.mma_minimize(length(x), QUADRATIC_C, C_NULL, 0,
                                         Ptr{Mmaccsa.nlopt_constraint}(C_NULL),

@@ -160,10 +160,10 @@ end
 
 function run_case(case::UpstreamCase, algorithm::Symbol)
     x = copy(case.x0)
-    stop, _ = Mmaccsa.make_stop(length(x), case.maxeval)
+    stop, nevals = Mmaccsa.make_stop(length(x), case.maxeval)
     dual_opt = Mmaccsa.nlopt_create(Mmaccsa.NLOPT_LD_LBFGS, 0)
     state = Ref{Ptr{Cvoid}}(C_NULL)
-    try
+    GC.@preserve nevals try
         if algorithm === :mma
             return Mmaccsa.mma_minimize(length(x), case.f, C_NULL, 0,
                                         Ptr{Mmaccsa.nlopt_constraint}(C_NULL),
