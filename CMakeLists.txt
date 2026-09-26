@@ -19,3 +19,10 @@ target_include_directories(mmaccsa PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/luksan
 )
 target_link_libraries(mmaccsa m)
+
+# Same as upstream NLopt: for consistent floating-point operations across
+# architectures, do not let the compiler fuse multiply-adds.
+option(DISABLE_FP_CONTRACT "Disable floating-point contractions" ON)
+if (DISABLE_FP_CONTRACT AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+  target_compile_options(mmaccsa PRIVATE -ffp-contract=off)
+endif ()
