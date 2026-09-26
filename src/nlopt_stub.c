@@ -1,6 +1,7 @@
 #include "nlopt.h"
 #include "nlopt-util.h"
 #include "luksan.h"
+#include "mma.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -206,9 +207,20 @@ nlopt_result nlopt_set_maxtime(nlopt_opt opt, double maxtime) { if (opt) opt->ma
 double nlopt_get_maxtime(nlopt_opt opt) { return opt ? opt->maxtime : 0.0; }
 void nlopt_destroy(nlopt_opt opt) { if (opt) { free(opt->lb); free(opt->ub); free(opt->xtol_abs); free(opt); } }
 
+/* Solve the MMA/CCSAQ dual subproblem.  Two algorithms are supported:
+
+   NLOPT_LD_MMA   -- the vendored MMA, which is what upstream NLopt uses by
+                     default (nlopt_local_search_alg_deriv = NLOPT_LD_MMA in
+                     api/deprecated.c, used as "dual_algorithm" in
+                     api/optimize.c).  The dual is bound constrained with no
+                     other constraints, so MMA's own dual is zero-dimensional.
+   NLOPT_LD_LBFGS -- Luksan PLIS, kept as an explicit alternative.
+
+   Any other algorithm returns NLOPT_INVALID_ARGS. */
 nlopt_result nlopt_optimize_limited(nlopt_opt opt, double *x, double *minf, int maxevals, double maxtime) {
     if (!opt || !opt->f) return NLOPT_INVALID_ARGS;
-    if (opt->algorithm != NLOPT_LD_LBFGS) return NLOPT_INVALID_ARGS;
+    if (opt->algorithm != NLOPT_LD_LBFGS && opt->algorithm != NLOPT_LD_MMA)
+        return NLOPT_INVALID_ARGS;
 
     /* Zero-dimensional dual problem: trivially "solved".
        Dispatching to luksan_plis with n=0 is unsafe — plis.c's auto-sized
@@ -245,6 +257,30 @@ nlopt_result nlopt_optimize_limited(nlopt_opt opt, double *x, double *minf, int 
     stop.start = nlopt_seconds();
     stop.force_stop = &force_stop;
     stop.stop_msg = NULL;
+
+    if (opt->algorithm == NLOPT_LD_MMA) {
+        /* Mirrors upstream nlopt_optimize_() for NLOPT_LD_MMA with the
+           parameters upstream gives a freshly created dual optimizer:
+           no constraints, inner_maxeval 0, verbosity 0, rho_init 1.0,
+           no initial step (dx == NULL), no x_weights. */
+        unsigned i;
+        nlopt_result ret;
+        nlopt_opt inner_dual;
+
+        for (i = 0; i < opt->n; ++i)
+            if (opt->lb[i] > opt->ub[i] || x[i] < opt->lb[i] || x[i] > opt->ub[i])
+                return NLOPT_INVALID_ARGS;
+        *minf = HUGE_VAL;
+
+        /* MMA's own dual has one variable per constraint: none here. */
+        inner_dual = nlopt_create(NLOPT_LD_MMA, 0);
+        if (!inner_dual) return NLOPT_OUT_OF_MEMORY;
+        ret = mma_minimize(opt->n, opt->f, opt->f_data, 0, NULL,
+                           opt->lb, opt->ub, x, minf, &stop, inner_dual,
+                           0, 0, 1.0, NULL, NULL, NULL, NULL);
+        nlopt_destroy(inner_dual);
+        return ret;
+    }
 
     return luksan_plis((int) opt->n, opt->f, opt->f_data, opt->lb, opt->ub,
                        x, minf, &stop, opt->vector_storage, opt->tolg);

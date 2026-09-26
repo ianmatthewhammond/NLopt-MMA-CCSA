@@ -2,7 +2,7 @@ module Mmaccsa
 
 using Libdl
 
-export NLOPT_LD_LBFGS, ccsa_quadratic_minimize, free_state!, make_stop,
+export NLOPT_LD_LBFGS, NLOPT_LD_MMA, ccsa_quadratic_minimize, free_state!, make_stop,
        mma_minimize, nlopt_create, nlopt_destroy, nlopt_stopping,
        nlopt_constraint, load_state, save_state
 
@@ -33,6 +33,7 @@ end
 
 const libmmaccsa = joinpath(@__DIR__, "build", "libmmaccsa." * Libdl.dlext)
 const NLOPT_LD_LBFGS = 11
+const NLOPT_LD_MMA = 24
 
 function nlopt_create(algorithm::Integer, n::Integer)
     return ccall((:nlopt_create, libmmaccsa), Ptr{Cvoid}, (Cint, Cuint), algorithm, n)
