@@ -102,7 +102,9 @@ function mma_minimize(
     inner_maxeval::Integer=0,
     verbose::Integer=0,
     rho_init::Float64=1.0,
-    sigma_init::Ptr{Cdouble}=Ptr{Cdouble}(C_NULL)
+    sigma_init::Ptr{Cdouble}=Ptr{Cdouble}(C_NULL),
+    checkpoint_callback::Ptr{Cvoid}=Ptr{Cvoid}(C_NULL),
+    checkpoint_data::Ptr{Cvoid}=Ptr{Cvoid}(C_NULL)
 )
     minf = Ref{Float64}(0.0)
     
@@ -115,14 +117,16 @@ function mma_minimize(
          Ptr{Cdouble},
          Ptr{Cdouble},
          Ref{nlopt_stopping},
-         Ptr{Cvoid}, Cint, Cuint, Cdouble, Ptr{Cdouble}, Ref{Ptr{Cvoid}}),
+         Ptr{Cvoid}, Cint, Cuint, Cdouble, Ptr{Cdouble}, Ref{Ptr{Cvoid}},
+         Ptr{Cvoid}, Ptr{Cvoid}),
         n, f, f_data,
         m, fc,
         lb, ub,
         x,
         minf,
         stop,
-        dual_opt, inner_maxeval, verbose, rho_init, sigma_init, checkpoint_state
+        dual_opt, inner_maxeval, verbose, rho_init, sigma_init, checkpoint_state,
+        checkpoint_callback, checkpoint_data
     )
     
     return ret, minf[], x
@@ -140,7 +144,9 @@ function ccsa_quadratic_minimize(
     inner_maxeval::Integer=0,
     verbose::Integer=0,
     rho_init::Float64=1.0,
-    sigma_init::Ptr{Cdouble}=Ptr{Cdouble}(C_NULL)
+    sigma_init::Ptr{Cdouble}=Ptr{Cdouble}(C_NULL),
+    checkpoint_callback::Ptr{Cvoid}=Ptr{Cvoid}(C_NULL),
+    checkpoint_data::Ptr{Cvoid}=Ptr{Cvoid}(C_NULL)
 )
     minf = Ref{Float64}(0.0)
     
@@ -154,7 +160,8 @@ function ccsa_quadratic_minimize(
          Ptr{Cdouble},
          Ptr{Cdouble},
          Ref{nlopt_stopping},
-         Ptr{Cvoid}, Cint, Cuint, Cdouble, Ptr{Cdouble}, Ref{Ptr{Cvoid}}),
+         Ptr{Cvoid}, Cint, Cuint, Cdouble, Ptr{Cdouble}, Ref{Ptr{Cvoid}},
+         Ptr{Cvoid}, Ptr{Cvoid}),
         n, f, f_data,
         m, fc,
         pre,
@@ -162,7 +169,8 @@ function ccsa_quadratic_minimize(
         x,
         minf,
         stop,
-        dual_opt, inner_maxeval, verbose, rho_init, sigma_init, checkpoint_state
+        dual_opt, inner_maxeval, verbose, rho_init, sigma_init, checkpoint_state,
+        checkpoint_callback, checkpoint_data
     )
     
     return ret, minf[], x

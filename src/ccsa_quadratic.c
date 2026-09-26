@@ -205,6 +205,17 @@ static void gi(unsigned m, double *result,
 			    x, grad);
 }
 
+static void checkpoint_committed(unsigned n, const double *x, double minf,
+                                 const nlopt_stopping *stop, unsigned k,
+                                 mma_checkpoint_func checkpoint_func,
+                                 void *checkpoint_data)
+{
+     if (checkpoint_func) {
+          int nevals = stop && stop->nevals_p ? *(stop->nevals_p) : 0;
+          checkpoint_func(n, x, minf, nevals, k, checkpoint_data);
+     }
+}
+
 
 /***********************************************************************/
 
@@ -219,7 +230,8 @@ nlopt_result ccsa_quadratic_minimize(
      double *minf,
      nlopt_stopping *stop,
      nlopt_opt dual_opt, int inner_maxeval, unsigned verbose, double rho_init,
-	 const double *sigma_init, void **checkpoint_state)
+	 const double *sigma_init, void **checkpoint_state,
+     mma_checkpoint_func checkpoint_func, void *checkpoint_data)
 {
      nlopt_result ret = NLOPT_SUCCESS;
      double *xcur, rho, *sigma, *dfdx, *dfdx_cur, *xprev, *xprevprev, fcur;
@@ -399,8 +411,11 @@ nlopt_result ccsa_quadratic_minimize(
      if (!feasible)
 	  for (i = 0; i < m; ++i) dual_ub[i] = 1e40;
 
-     if (state_ready)
+     if (state_ready && state) {
 	  mma_state_save(state, rho, 0, infeasibility, feasible, fcur, *minf);
+          checkpoint_committed(n, x, *minf, stop, 0,
+                               checkpoint_func, checkpoint_data);
+     }
 
 configure_dual:
      nlopt_set_min_objective(dual_opt, dual_func, &dd);
@@ -540,6 +555,10 @@ configure_dual:
 	       else if (feasible && *minf < stop->minf_max)
 		    ret = NLOPT_MINF_MAX_REACHED;
 	       if (ret != NLOPT_SUCCESS) goto done;
+	       if (nlopt_stop_evals(stop)) {
+		    ret = NLOPT_MAXEVAL_REACHED;
+		    goto done;
+	       }
 
 	       if (inner_done) break;
 
@@ -588,8 +607,11 @@ configure_dual:
 		    printf("                 CCSA sigma[%u] -> %g\n",
 			   j, sigma[j]);
 	  }
-	  if (state_ready)
+	  if (state_ready && state) {
 	       mma_state_save(state, rho, k, infeasibility, feasible, fcur, *minf);
+               checkpoint_committed(n, x, *minf, stop, k,
+                                    checkpoint_func, checkpoint_data);
+          }
      }
 
  done:
@@ -599,10 +621,7 @@ configure_dual:
 	  free(dd.prec_data);
 	  free(dd.prec);
      }
-     if (checkpoint_state) {
-         if (state_ready)
-             mma_state_save(state, rho, k, infeasibility, feasible, fcur, *minf);
-     } else {
+     if (!checkpoint_state) {
          free(sigma);
      }
      return ret;

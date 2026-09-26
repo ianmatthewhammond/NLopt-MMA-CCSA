@@ -48,6 +48,9 @@ typedef enum {
     MMA_STATE_ALGORITHM_CCSAQ = 2
 } mma_state_algorithm;
 
+typedef void (*mma_checkpoint_func)(unsigned n, const double *x, double minf,
+                                    int nevals, unsigned k, void *data);
+
 size_t mma_state_workspace_len(unsigned n, unsigned m);
 nlopt_result mma_state_restore(void *checkpoint_state, mma_state_algorithm algorithm,
                                unsigned n, unsigned m, double **workspace,
@@ -80,7 +83,8 @@ nlopt_result mma_minimize(unsigned n, nlopt_func f, void *f_data,
 			  double *minf,
 			  nlopt_stopping *stop,
 			  nlopt_opt dual_opt, int inner_maxeval, unsigned verbose, double rho_init,
-                 const double *sigma_init, void **checkpoint_state);
+                 const double *sigma_init, void **checkpoint_state,
+                 mma_checkpoint_func checkpoint_func, void *checkpoint_data);
 
 nlopt_result ccsa_quadratic_minimize(
      unsigned n, nlopt_func f, void *f_data,
@@ -93,7 +97,8 @@ nlopt_result ccsa_quadratic_minimize(
      double *minf,
      nlopt_stopping *stop,
      nlopt_opt dual_opt, int inner_maxeval, unsigned verbose, double rho_init,
-     const double *sigma_init, void **checkpoint_state);
+     const double *sigma_init, void **checkpoint_state,
+     mma_checkpoint_func checkpoint_func, void *checkpoint_data);
 
 #ifdef __cplusplus
 }  /* extern "C" */

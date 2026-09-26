@@ -27,6 +27,16 @@ end
 const QUADRATIC_C = @cfunction(quadratic, Cdouble, (Cuint, Ptr{Cdouble}, Ptr{Cdouble}, Ptr{Cvoid}))
 const CONSTRAINT_C = @cfunction(linear_constraint, Cdouble, (Cuint, Ptr{Cdouble}, Ptr{Cdouble}, Ptr{Cvoid}))
 
+const NLOPT_MAXEVAL_REACHED = 5
+const COUNTING_EVALS = Ref(0)
+
+function counting_quadratic(n::Cuint, x_ptr::Ptr{Cdouble}, grad_ptr::Ptr{Cdouble}, data::Ptr{Cvoid})::Cdouble
+    COUNTING_EVALS[] += 1
+    return quadratic(n, x_ptr, grad_ptr, data)
+end
+
+const COUNTING_QUADRATIC_C = @cfunction(counting_quadratic, Cdouble, (Cuint, Ptr{Cdouble}, Ptr{Cdouble}, Ptr{Cvoid}))
+
 function run_algorithm(algorithm::Symbol, x0::Vector{Float64}, maxeval::Integer;
                        state_ref=Ref{Ptr{Cvoid}}(C_NULL),
                        fc_ptr=Ptr{Mmaccsa.nlopt_constraint}(C_NULL),
@@ -46,6 +56,69 @@ function run_algorithm(algorithm::Symbol, x0::Vector{Float64}, maxeval::Integer;
         end
     finally
         Mmaccsa.nlopt_destroy(dual_opt)
+    end
+end
+
+function run_counted(algorithm::Symbol, x0::Vector{Float64}, maxeval::Integer;
+                     state_ref=Ref{Ptr{Cvoid}}(C_NULL),
+                     rho_init::Float64=1e-48)
+    x = copy(x0)
+    lb = fill(-2.0, length(x))
+    ub = fill(2.0, length(x))
+    stop, nevals = Mmaccsa.make_stop(length(x), maxeval)
+    dual_opt = Mmaccsa.nlopt_create(Mmaccsa.NLOPT_LD_LBFGS, 0)
+    COUNTING_EVALS[] = 0
+    try
+        ret, minf, xret = if algorithm === :mma
+            Mmaccsa.mma_minimize(length(x), COUNTING_QUADRATIC_C, C_NULL, 0,
+                Ptr{Mmaccsa.nlopt_constraint}(C_NULL), lb, ub, x, stop,
+                dual_opt, state_ref; rho_init)
+        elseif algorithm === :ccsaq
+            Mmaccsa.ccsa_quadratic_minimize(length(x), COUNTING_QUADRATIC_C, C_NULL, 0,
+                Ptr{Mmaccsa.nlopt_constraint}(C_NULL), lb, ub, x, stop,
+                dual_opt, state_ref; rho_init)
+        else
+            error("unknown algorithm: $algorithm")
+        end
+        return (; ret, minf, x=xret, nevals=Int(nevals[]), callbacks=COUNTING_EVALS[])
+    finally
+        Mmaccsa.nlopt_destroy(dual_opt)
+    end
+end
+
+function hard_maxeval()
+    for algorithm in (:mma, :ccsaq)
+        state = Ref{Ptr{Cvoid}}(C_NULL)
+        try
+            result = run_counted(algorithm, [-1.2, 1.0], 2; state_ref=state)
+            @test result.ret == NLOPT_MAXEVAL_REACHED
+            @test result.nevals == 2
+            @test result.callbacks == 2
+        finally
+            Mmaccsa.free_state!(state)
+        end
+    end
+end
+
+function resume_hard_maxeval()
+    for algorithm in (:mma, :ccsaq)
+        state = Ref{Ptr{Cvoid}}(C_NULL)
+        phase1 = run_counted(algorithm, [-1.2, 1.0], 12; state_ref=state, rho_init=1.0)
+        mktempdir() do dir
+            path = joinpath(dir, "$(algorithm)_checkpoint.bin")
+            Mmaccsa.save_state(path, state)
+            Mmaccsa.free_state!(state)
+
+            loaded = Mmaccsa.load_state(path)
+            try
+                phase2 = run_counted(algorithm, phase1.x, 7; state_ref=loaded)
+                @test phase2.ret == NLOPT_MAXEVAL_REACHED
+                @test phase2.nevals == 7
+                @test phase2.callbacks == 7
+            finally
+                Mmaccsa.free_state!(loaded)
+            end
+        end
     end
 end
 
@@ -159,6 +232,8 @@ function algorithm_mismatch_from_disk()
 end
 
 @testset "MMA/CCSAQ checkpointing" begin
+    hard_maxeval()
+    resume_hard_maxeval()
     compare_split(:mma)
     compare_split(:ccsaq)
     constrained_smoke()
