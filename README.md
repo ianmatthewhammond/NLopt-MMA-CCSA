@@ -10,12 +10,22 @@ external dependency on a sibling NLopt checkout, no package manager.
   `checkpoint_state` parameter threaded through.
 - **CCSAQ** (CCSA with quadratic approximations) — upstream
   `ccsa_quadratic.c`, same checkpoint treatment.
-- **Dual subproblem solver** — NLopt's Luksan **PLIS** (bound-constrained
-  limited-memory variable-metric L-BFGS), vendored under `src/luksan/`, plus
-  its `mssubs.c` / `pssubs.c` dependencies. Reached via a narrow
-  `nlopt_optimize_limited` shim in `src/nlopt_stub.c` that hard-dispatches
-  `NLOPT_LD_LBFGS` to `luksan_plis`. Any other algorithm returns
-  `NLOPT_INVALID_ARGS`.
+- **Dual subproblem solver** — chosen by the algorithm of the `dual_opt`
+  passed to `mma_minimize` / `ccsa_quadratic_minimize`, through a narrow
+  `nlopt_optimize_limited` shim in `src/nlopt_stub.c`:
+  - `NLOPT_LD_MMA` — the vendored MMA, called recursively. This is upstream
+    NLopt's default dual algorithm, and the recommended choice. MMA's own
+    dual is zero-dimensional here, because the dual problem has bounds only.
+  - `NLOPT_LD_LBFGS` — NLopt's Luksan **PLIS** (bound-constrained
+    limited-memory variable-metric L-BFGS), vendored under `src/luksan/`,
+    plus its `mssubs.c` / `pssubs.c` dependencies. It can return
+    `NLOPT_FAILURE` when its line search fails on a dual that is already
+    converged but badly conditioned (for example an epigraph variable with an
+    infinite upper bound, whose sigma grows without a cap).
+
+  Any other algorithm returns `NLOPT_INVALID_ARGS`. The dual optimizer's
+  defaults match upstream's dual defaults: `ftol_rel` 1e-14, `ftol_abs` 0,
+  `xtol` 0, `maxeval` 100000.
 - **Checkpoint** — `mma_state_*` API in `src/mma_state.c`: owned/deep clone,
   magic-stamped and versioned binary serialization, no process pointers in
   the serialized blob.
@@ -51,6 +61,8 @@ From the repo root:
 julia test_mma.jl                  # in-process MMA + CCSAQ smoke test
 julia test_process_checkpoint.jl   # save in one process, resume in another
 julia test_parity.jl               # compare against full NLopt (see note below)
+julia test_upstream.jl             # upstream NLopt's bounded test functions
+julia test_constrained_parity.jl   # constrained, bit-for-bit against full NLopt
 ```
 
 ### Parity test dependency
@@ -70,6 +82,18 @@ full NLopt.
 
 Parity tolerances are loose (`atol=2e-3 rtol=2e-3` on `minf`, `atol=2e-2
 rtol=2e-2` on `x`) — close enough to catch algorithmic drift, not bit-exact.
+
+`test_constrained_parity.jl` is the strict one. Every case has constraints,
+so the dual solver matters. It runs each case three times, in separate
+processes: full NLopt, this library with the MMA dual, and this library with
+the L-BFGS dual. Every objective and constraint evaluation is hashed, so the
+MMA-dual run must visit exactly the same points in the same order as full
+NLopt, and return the same bits. The L-BFGS-dual run is a negative control:
+it must differ, or the test could not see the dual solver. Set
+`FULL_NLOPT_LIB` to point at another NLopt build, and `CPARITY_DUMP=<dir>` to
+write every evaluation as text. Bit-for-bit agreement needs both libraries
+built with `-ffp-contract=off`. Upstream NLopt sets this by default, and so
+does this library's CMake (`DISABLE_FP_CONTRACT`).
 
 ## Library design note
 
