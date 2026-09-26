@@ -63,6 +63,7 @@ julia test_process_checkpoint.jl   # save in one process, resume in another
 julia test_parity.jl               # compare against full NLopt (see note below)
 julia test_upstream.jl             # upstream NLopt's bounded test functions
 julia test_constrained_parity.jl   # constrained, bit-for-bit against full NLopt
+julia test_process_checkpoint_constrained.jl  # constrained resume in a new process, bit-for-bit
 ```
 
 ### Parity test dependency
