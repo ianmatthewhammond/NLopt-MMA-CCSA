@@ -1,6 +1,8 @@
 using Test
 
-const FULL_NLOPT = "/path/to/NLopt/build/libnlopt.dylib"
+const FULL_NLOPT = get(ENV, "FULL_NLOPT_LIB", "")
+isempty(FULL_NLOPT) && error("Set FULL_NLOPT_LIB to a separately built full NLopt shared library before running parity tests.")
+isfile(FULL_NLOPT) || error("FULL_NLOPT_LIB does not name an existing shared library: $FULL_NLOPT")
 const FULL_LD_MMA = 24
 const FULL_LD_CCSAQ = 41
 const DATA_PREFIX = "PARITY_DATA,"

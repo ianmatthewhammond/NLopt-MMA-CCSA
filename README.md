@@ -69,13 +69,15 @@ julia test_process_checkpoint_constrained.jl  # constrained resume in a new proc
 ### Parity test dependency
 
 `test_parity.jl` compares results against a separately built full NLopt
-shared library. The path is hard-coded:
+shared library. Set its path explicitly for both parity suites:
 
-```julia
-const FULL_NLOPT = "/path/to/NLopt/build/libnlopt.dylib"
+```bash
+FULL_NLOPT_LIB=/path/to/libnlopt.dylib julia test_parity.jl
+FULL_NLOPT_LIB=/path/to/libnlopt.dylib julia test_constrained_parity.jl
 ```
 
-Adjust if your NLopt checkout lives elsewhere. The parity test intentionally
+Use `.so` on Linux. An unset variable or missing file produces a clear error before any
+library call. The parity test intentionally
 runs the standalone and full libraries in **separate Julia processes** —
 both export overlapping `nlopt_*` symbols, so loading them in the same
 process causes dynamic-linker interposition. The other tests don't need
