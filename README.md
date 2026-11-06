@@ -43,15 +43,25 @@ LGPL breakdown.
   bounces rather than silently corrupting state — but the format intentionally
   does not try to be portable beyond the process-restart use case.
 
+## Requirements
+
+- CMake 3.10 or newer and a C99 compiler (GCC or Clang).
+- Julia, only for the Julia bindings (`Mmaccsa.jl`) and the tests (tested
+  with Julia 1.12). They use only the standard library (`Libdl`, `Test`, `SHA`).
+- A separately built full NLopt, only for the two parity tests.
+
 ## Build
 
 ```bash
+git clone https://github.com/ianmatthewhammond/NLopt-MMA-CCSA.git
+cd NLopt-MMA-CCSA
 cmake -S . -B build
 cmake --build build
 ```
 
 Produces `build/libmmaccsa.dylib` (macOS) / `.so` (Linux). All sources are
-local — no `find_package`, no sibling checkout required.
+local — no `find_package`, no sibling checkout required. `Mmaccsa.jl` loads
+the library from `build/` next to itself.
 
 ## Test
 
@@ -69,7 +79,16 @@ julia test_process_checkpoint_constrained.jl  # constrained resume in a new proc
 ### Parity test dependency
 
 `test_parity.jl` compares results against a separately built full NLopt
-shared library. Set its path explicitly for both parity suites:
+shared library. To build one:
+
+```bash
+git clone https://github.com/stevengj/nlopt.git
+cmake -S nlopt -B nlopt/build -DNLOPT_PYTHON=OFF -DNLOPT_OCTAVE=OFF \
+      -DNLOPT_MATLAB=OFF -DNLOPT_GUILE=OFF -DNLOPT_SWIG=OFF
+cmake --build nlopt/build
+```
+
+Set its path explicitly for both parity suites:
 
 ```bash
 FULL_NLOPT_LIB=/path/to/libnlopt.dylib julia test_parity.jl
@@ -105,3 +124,22 @@ declares its own minimal `struct nlopt_opt_s` (see `src/nlopt_stub.c`) that
 carries just the fields the MMA/CCSAQ dual solve needs. The full NLopt
 algorithm dispatch table, preconditioners, stochastic populations, and
 stop-message buffer are absent by design.
+
+## License
+
+MIT for the code written here and for the NLopt-derived MMA/CCSAQ sources,
+LGPL-2.1-or-later for the vendored Luksan subroutines, so the compiled
+library as a whole is LGPL, as upstream NLopt's is by default. See
+`LICENSE` and `NOTICE`.
+
+The L-BFGS dual solver uses Ladislav Luksan's PLIS subroutines, as
+distributed with NLopt. Copyright Ladislav Luksan, 2007; licensed under the
+GNU LGPL, version 2.1 or later; available from
+http://www.cs.cas.cz/~luksan/subroutines.html. Used by permission. The full
+notice is in `src/luksan/COPYRIGHT`.
+
+MMA and CCSAQ are Steven G. Johnson's implementations in
+[NLopt](https://github.com/stevengj/nlopt), of the algorithms in Krister
+Svanberg, "A class of globally convergent optimization methods based on
+conservative convex separable approximations," SIAM J. Optim. 12 (2),
+p. 555-573 (2002).

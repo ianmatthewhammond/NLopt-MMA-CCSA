@@ -1,23 +1,26 @@
-This repository is a compiled work combining code under two licenses.
+This repository combines code under two licenses: MIT, and the GNU Lesser
+General Public License, version 2.1 or later (LGPL). See NOTICE for the
+provenance of each file.
 
 ================================================================================
 Project-added code (MIT)
 ================================================================================
 
-Files written for this repository — specifically:
+Files written for this repository:
     src/mma_state.c
     src/nlopt_stub.c
-    src/nlopt.h            (minimal NLopt-compatible type subset)
-    src/nlopt-util.h       (minimal NLopt-compatible utility subset)
-    src/mma.h              (mma_state_* API additions)
     Mmaccsa.jl
     test_mma.jl
     test_upstream.jl
     test_parity.jl
     test_process_checkpoint.jl
+    test_constrained_problems.jl
+    test_constrained_parity.jl
+    test_process_checkpoint_constrained.jl
     CMakeLists.txt
 
-are released under the MIT License:
+and the local modifications to the NLopt-derived files listed below, are
+released under the MIT License:
 
     Copyright (c) 2026 Ian Hammond
 
@@ -41,38 +44,45 @@ are released under the MIT License:
     SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-Vendored NLopt MMA/CCSAQ core (MIT)
+NLopt-derived code (MIT)
 ================================================================================
 
-Files vendored from the NLopt project (https://github.com/stevengj/nlopt):
-    src/mma.c
-    src/ccsa_quadratic.c
+Files from the NLopt project (https://github.com/stevengj/nlopt):
+    src/mma.c              (vendored, with local modifications)
+    src/ccsa_quadratic.c   (vendored, with local modifications)
+    src/mma.h              (vendored, with the mma_state_* API added)
+    src/nlopt.h            (declarations excerpted from NLopt's nlopt.h)
+    src/nlopt-util.h       (declarations excerpted from NLopt's nlopt-util.h)
 
-These retain their upstream MIT license header — Copyright (c) 2007-2014
-Massachusetts Institute of Technology. Local modifications (notably the
-`checkpoint_state` parameter and `mma_state_*` integration) were made for
-this repository and are dual-covered by the MIT notice above.
+Each carries NLopt's MIT license header, Copyright (c) 2007-2014
+Massachusetts Institute of Technology, which is the same MIT License text
+as above. The local modifications (the checkpoint_state parameter, the
+committed-iteration checkpoint callback, and the mma_state_* integration)
+are covered by the project MIT notice above.
 
 ================================================================================
-Vendored Luksan L-BFGS subroutines (LGPL-2.1-or-later)
+Vendored Luksan subroutines (LGPL-2.1-or-later)
 ================================================================================
 
-Files vendored from NLopt's Luksan subdirectory:
+Files vendored unmodified from NLopt's src/algs/luksan directory:
     src/luksan/luksan.h
     src/luksan/plis.c      (PLIS: limited-memory variable-metric L-BFGS)
     src/luksan/mssubs.c    (supporting routines used by PLIS)
     src/luksan/pssubs.c    (supporting routines used by PLIS)
 
-Copyright Ladislav Luksan (2007), with supporting modifications. Licensed
-under the GNU Lesser General Public License, version 2.1 or any later
-version. See src/luksan/COPYRIGHT for the original upstream notice.
+Copyright Ladislav Luksan, 2007. Licensed under the GNU Lesser General
+Public License, version 2.1 or (at your option) any later version. The
+original upstream notice, with its copyright, license and availability
+terms, is in src/luksan/COPYRIGHT; the full LGPL-2.1 text is in
+src/luksan/COPYING.LGPL-2.1.
 
-The subroutines PBUN, PNEW, PVAR, PSEN (Copyright ACM 2001, "Not for
-redistribution") are *not* included in this vendoring. Only PLIS and its
-transitive dependencies are present.
+The ACM-restricted subroutines PBUN, PNEW, PVAR and PSEN ("Not for
+redistribution") are NOT included; upstream NLopt does not ship them either.
 
-Combining LGPL-covered code with the rest of this repository produces an
-LGPL-combined shared library. Distributing a binary built from this source
-triggers the usual LGPL obligations (source availability, relinking rights,
-etc.). For private internal use no distribution occurs and the LGPL adds
-no practical burden.
+Because the shared library built by CMakeLists.txt links the Luksan code,
+that compiled library as a whole is governed by the LGPL, as upstream
+NLopt's is by default. If you distribute a binary built from this source,
+the usual LGPL obligations apply: make the corresponding source available
+and allow relinking against a modified version of the LGPL part. The Luksan
+files' own notice also asks that user documentation of code using them cite
+the copyright, the license, the availability note and "Used by permission."

@@ -1,34 +1,40 @@
-NLopt-MMA-CCSA — provenance of each source file.
+NLopt-MMA-CCSA: provenance of each file.
 
-Legend:  [MIT]  upstream NLopt, MIT-licensed
-         [LGPL] upstream NLopt, LGPL-2.1-or-later (Luksan subroutines)
+Legend:  [MIT]  from upstream NLopt (https://github.com/stevengj/nlopt), MIT
+         [LGPL] from upstream NLopt, LGPL-2.1-or-later (Luksan subroutines)
          [NEW]  written for this repository (MIT)
 
-src/mma.c                [MIT]   vendored from NLopt, local modifications for checkpointing
-src/ccsa_quadratic.c     [MIT]   vendored from NLopt, local modifications for checkpointing
-src/mma.h                [NEW]   header: NLopt MMA/CCSAQ declarations + new mma_state_* API
-src/mma_state.c          [NEW]   checkpoint state ownership + deep-copy + binary serialization
-src/nlopt.h              [NEW]   minimal NLopt-compatible public types (nlopt_result, nlopt_func, nlopt_opt typedef, nlopt_constraint)
-src/nlopt-util.h         [NEW]   minimal NLopt-compatible utility decls (nlopt_stopping, stop_* predicates, nlopt_opt setters)
-src/nlopt_stub.c         [NEW]   shim implementing a narrow nlopt_opt_s carrying params for the dual LBFGS solve;
-                                 nlopt_optimize_limited dispatches to luksan_plis
+C library:
+src/mma.c                [MIT]   vendored from NLopt src/algs/mma; local modifications for checkpointing
+src/ccsa_quadratic.c     [MIT]   vendored from NLopt src/algs/mma; local modifications for checkpointing
+src/mma.h                [MIT]   vendored from NLopt src/algs/mma; mma_state_* API and checkpoint callback added
+src/nlopt.h              [MIT]   minimal subset of NLopt's public types (nlopt_result, nlopt_func, nlopt_opt, nlopt_constraint)
+src/nlopt-util.h         [MIT]   minimal subset of NLopt's utility declarations (nlopt_stopping, stop_* predicates, nlopt_opt setters)
+src/mma_state.c          [NEW]   checkpoint state ownership, deep copy, binary serialization
+src/nlopt_stub.c         [NEW]   narrow nlopt_opt_s shim carrying the dual solver's parameters;
+                                 nlopt_optimize_limited dispatches NLOPT_LD_MMA to mma_minimize
+                                 and NLOPT_LD_LBFGS to luksan_plis
 
-src/luksan/luksan.h      [LGPL]  vendored from NLopt src/algs/luksan
-src/luksan/plis.c        [LGPL]  PLIS: bound-constrained limited-memory variable-metric L-BFGS
-src/luksan/mssubs.c      [LGPL]  supporting routines used by PLIS
-src/luksan/pssubs.c      [LGPL]  supporting routines used by PLIS
-src/luksan/COPYRIGHT     [LGPL]  upstream Luksan license notice
+src/luksan/luksan.h          [LGPL]  vendored unmodified from NLopt src/algs/luksan
+src/luksan/plis.c            [LGPL]  PLIS: bound-constrained limited-memory variable-metric L-BFGS (unmodified)
+src/luksan/mssubs.c          [LGPL]  supporting routines used by PLIS (unmodified)
+src/luksan/pssubs.c          [LGPL]  supporting routines used by PLIS (unmodified)
+src/luksan/COPYRIGHT         [LGPL]  upstream Luksan copyright, license and availability notice (unmodified)
+src/luksan/COPYING.LGPL-2.1          full text of the GNU LGPL, version 2.1
 
-Not vendored from NLopt's Luksan subdirectory: plip.c, pnet.c, *.for sources,
-and the PBUN/PNEW/PVAR/PSEN ACM-restricted routines. Only PLIS and its
-transitive dependencies ship here.
+Not vendored from NLopt's Luksan directory: plip.c, pnet.c, the *.for
+sources, the *.txt documentation and the PDF report. Only PLIS and the
+routines it calls ship here.
 
-Julia bindings:
-Mmaccsa.jl                 [NEW]   ccall wrappers, save_state / load_state / free_state!
-test_mma.jl                [NEW]   basic MMA/CCSAQ smoke tests
-test_upstream.jl           [NEW]   case definitions shared between in-process and parity tests
-test_parity.jl             [NEW]   two-process comparison against an external full NLopt build
-test_process_checkpoint.jl [NEW]   two-process save-resume roundtrip
+Julia bindings and tests:
+Mmaccsa.jl                             [NEW]  ccall wrappers, save_state / load_state / free_state!
+test_mma.jl                            [NEW]  in-process MMA/CCSAQ smoke tests
+test_upstream.jl                       [NEW]  upstream NLopt's bounded test functions, shared with the parity test
+test_parity.jl                         [NEW]  two-process comparison against an external full NLopt build
+test_process_checkpoint.jl             [NEW]  two-process save and resume
+test_constrained_problems.jl           [NEW]  constrained problems shared by the constrained tests
+test_constrained_parity.jl             [NEW]  constrained, bit for bit against an external full NLopt build
+test_process_checkpoint_constrained.jl [NEW]  constrained two-process resume, bit for bit
 
 Build:
-CMakeLists.txt             [NEW]
+CMakeLists.txt                         [NEW]
