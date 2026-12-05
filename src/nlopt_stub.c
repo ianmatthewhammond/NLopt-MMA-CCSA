@@ -63,31 +63,121 @@ int nlopt_stop_time(const nlopt_stopping *stop) {
     return 0;
 }
 
-int nlopt_stop_ftol(const nlopt_stopping *stop, double f, double oldf) {
-    if (stop->ftol_rel > 0 && fabs(f - oldf) < stop->ftol_rel * (fabs(f) > fabs(oldf) ? fabs(f) : fabs(oldf))) return 1;
-    if (stop->ftol_abs > 0 && fabs(f - oldf) < stop->ftol_abs) return 1;
-    return 0;
+/* The stop tests from here to the end of nlopt_stop_dx (sc, vector_norm,
+ * diff_norm, relstop, nlopt_stop_ftol, nlopt_stop_x and nlopt_stop_dx) are
+ * copied unchanged from NLopt 2.10.1, src/util/stop.c
+ * (https://github.com/stevengj/nlopt), so that MMA, CCSAQ and both dual
+ * solvers stop exactly where upstream NLopt stops: the x tests compare L1
+ * norms weighted by x_weights, and the f test is relative to the mean of
+ * |f| and |oldf|.  NLopt's nlopt_stop_f and nlopt_stop_xs are not used by
+ * this library and are not copied.  The copied code is under NLopt's MIT
+ * license:
+ *
+ * Copyright (c) 2007-2014 Massachusetts Institute of Technology
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining
+ * a copy of this software and associated documentation files (the
+ * "Software"), to deal in the Software without restriction, including
+ * without limitation the rights to use, copy, modify, merge, publish,
+ * distribute, sublicense, and/or sell copies of the Software, and to
+ * permit persons to whom the Software is furnished to do so, subject to
+ * the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+ * LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+ * OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+ * WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+static double sc(double x, double smin, double smax)
+{
+    return smin + x * (smax - smin);
 }
 
-int nlopt_stop_x(const nlopt_stopping *stop, const double *x, const double *oldx) {
+static double vector_norm(unsigned n, const double *vec, const double *w, const double *scale_min, const double *scale_max)
+{
     unsigned i;
-    int enabled = stop->xtol_rel > 0 || stop->xtol_abs;
-    if (!enabled) return 0;
-    for (i = 0; i < stop->n; ++i) {
-        if (stop->xtol_rel > 0 && fabs(x[i] - oldx[i]) >= stop->xtol_rel * (fabs(x[i]) > fabs(oldx[i]) ? fabs(x[i]) : fabs(oldx[i]))) return 0;
-        if (stop->xtol_abs && fabs(x[i] - oldx[i]) >= stop->xtol_abs[i]) return 0;
+    double ret = 0;
+    if (scale_min && scale_max) {
+        if (w)
+            for (i = 0; i < n; i++)
+                ret += w[i] * fabs(sc(vec[i], scale_min[i], scale_max[i]));
+        else
+            for (i = 0; i < n; i++)
+                ret += fabs(sc(vec[i], scale_min[i], scale_max[i]));
+    } else {
+        if (w)
+            for (i = 0; i < n; i++)
+                ret += w[i] * fabs(vec[i]);
+        else
+            for (i = 0; i < n; i++)
+                ret += fabs(vec[i]);
     }
+    return ret;
+}
+
+static double diff_norm(unsigned n, const double *x, const double *oldx, const double *w, const double *scale_min, const double *scale_max)
+{
+    unsigned i;
+    double ret = 0;
+    if (scale_min && scale_max) {
+        if (w)
+            for (i = 0; i < n; i++)
+                ret += w[i] * fabs(sc(x[i], scale_min[i], scale_max[i]) - sc(oldx[i], scale_min[i], scale_max[i]));
+        else
+            for (i = 0; i < n; i++)
+                ret += fabs(sc(x[i], scale_min[i], scale_max[i]) - sc(oldx[i], scale_min[i], scale_max[i]));
+    } else {
+        if (w)
+            for (i = 0; i < n; i++)
+                ret += w[i] * fabs(x[i] - oldx[i]);
+        else
+            for (i = 0; i < n; i++)
+                ret += fabs(x[i] - oldx[i]);
+    }
+    return ret;
+}
+
+static int relstop(double vold, double vnew, double reltol, double abstol)
+{
+    if (nlopt_isinf(vold))
+        return 0;
+    return (fabs(vnew - vold) < abstol || fabs(vnew - vold) < reltol * (fabs(vnew) + fabs(vold)) * 0.5 || (reltol > 0 && vnew == vold));        /* catch vnew == vold == 0 */
+}
+
+int nlopt_stop_ftol(const nlopt_stopping * s, double f, double oldf)
+{
+    return (relstop(oldf, f, s->ftol_rel, s->ftol_abs));
+}
+
+int nlopt_stop_x(const nlopt_stopping * s, const double *x, const double *oldx)
+{
+    unsigned i;
+    if (diff_norm(s->n, x, oldx, s->x_weights, NULL, NULL) < s->xtol_rel * vector_norm(s->n, x, s->x_weights, NULL, NULL))
+        return 1;
+    if (!s->xtol_abs) return 0;
+    for (i = 0; i < s->n; ++i)
+        if (fabs(x[i] - oldx[i]) >= s->xtol_abs[i])
+            return 0;
     return 1;
 }
 
-int nlopt_stop_dx(const nlopt_stopping *stop, const double *x, const double *dx) {
+int nlopt_stop_dx(const nlopt_stopping * s, const double *x, const double *dx)
+{
     unsigned i;
-    for (i = 0; i < stop->n; ++i) {
-        double tol = stop->xtol_rel * (stop->x_weights ? stop->x_weights[i] : 1.0) * fabs(x[i]);
-        if (stop->xtol_abs && stop->xtol_abs[i] > tol) tol = stop->xtol_abs[i];
-        if (fabs(dx[i]) >= tol) return 0;
-    }
-    return stop->xtol_rel > 0 || stop->xtol_abs;
+    if (vector_norm(s->n, dx, s->x_weights, NULL, NULL) < s->xtol_rel * vector_norm(s->n, x, s->x_weights, NULL, NULL))
+        return 1;
+    if (!s->xtol_abs) return 0;
+    for (i = 0; i < s->n; ++i)
+        if (fabs(dx[i]) >= s->xtol_abs[i])
+            return 0;
+    return 1;
 }
 
 void nlopt_stop_msg(const nlopt_stopping *s, const char *format, ...) {

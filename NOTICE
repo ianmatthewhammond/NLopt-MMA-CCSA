@@ -14,6 +14,9 @@ src/mma_state.c          [NEW]   checkpoint state ownership, deep copy, binary s
 src/nlopt_stub.c         [NEW]   narrow nlopt_opt_s shim carrying the dual solver's parameters;
                                  nlopt_optimize_limited dispatches NLOPT_LD_MMA to mma_minimize
                                  and NLOPT_LD_LBFGS to luksan_plis
+                         [MIT]   except its stop tests (relstop, nlopt_stop_ftol, nlopt_stop_x,
+                                 nlopt_stop_dx and their norm helpers), copied unchanged from
+                                 NLopt 2.10.1 src/util/stop.c, with NLopt's notice
 
 src/luksan/luksan.h          [LGPL]  vendored unmodified from NLopt src/algs/luksan
 src/luksan/plis.c            [LGPL]  PLIS: bound-constrained limited-memory variable-metric L-BFGS (unmodified)
@@ -35,6 +38,7 @@ test_process_checkpoint.jl             [NEW]  two-process save and resume
 test_constrained_problems.jl           [NEW]  constrained problems shared by the constrained tests
 test_constrained_parity.jl             [NEW]  constrained, bit for bit against an external full NLopt build
 test_process_checkpoint_constrained.jl [NEW]  constrained two-process resume, bit for bit
+test_stop_parity.jl                    [NEW]  stop tolerances set, bit for bit against an external full NLopt build
 
 Build:
 CMakeLists.txt                         [NEW]

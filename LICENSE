@@ -17,6 +17,7 @@ Files written for this repository:
     test_constrained_problems.jl
     test_constrained_parity.jl
     test_process_checkpoint_constrained.jl
+    test_stop_parity.jl
     CMakeLists.txt
 
 and the local modifications to the NLopt-derived files listed below, are
@@ -53,10 +54,14 @@ Files from the NLopt project (https://github.com/stevengj/nlopt):
     src/mma.h              (vendored, with the mma_state_* API added)
     src/nlopt.h            (declarations excerpted from NLopt's nlopt.h)
     src/nlopt-util.h       (declarations excerpted from NLopt's nlopt-util.h)
+    src/nlopt_stub.c       (its stop tests only, copied unchanged from
+                            NLopt's src/util/stop.c; the rest of the file
+                            is project-added code)
 
 Each carries NLopt's MIT license header, Copyright (c) 2007-2014
 Massachusetts Institute of Technology, which is the same MIT License text
-as above. The local modifications (the checkpoint_state parameter, the
+as above; src/nlopt_stub.c carries it above the copied stop tests. The
+local modifications (the checkpoint_state parameter, the
 committed-iteration checkpoint callback, and the mma_state_* integration)
 are covered by the project MIT notice above.
 

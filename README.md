@@ -26,6 +26,12 @@ external dependency on a sibling NLopt checkout, no package manager.
   Any other algorithm returns `NLOPT_INVALID_ARGS`. The dual optimizer's
   defaults match upstream's dual defaults: `ftol_rel` 1e-14, `ftol_abs` 0,
   `xtol` 0, `maxeval` 100000.
+- **Stop tests** — NLopt's own, copied unchanged from its `src/util/stop.c`
+  into `src/nlopt_stub.c` (`relstop`, `nlopt_stop_ftol`, `nlopt_stop_x`,
+  `nlopt_stop_dx`): `xtol_rel` compares L1 norms weighted by `x_weights`,
+  `xtol_abs` is per component, `ftol_rel` is relative to the mean of `|f|`
+  and `|oldf|`. With tolerances set, on the problem or on the dual, a run
+  stops at the same evaluation as in upstream NLopt.
 - **Checkpoint** — `mma_state_*` API in `src/mma_state.c`: owned/deep clone,
   magic-stamped and versioned binary serialization, no process pointers in
   the serialized blob.
@@ -48,7 +54,7 @@ LGPL breakdown.
 - CMake 3.10 or newer and a C99 compiler (GCC or Clang).
 - Julia, only for the Julia bindings (`Mmaccsa.jl`) and the tests (tested
   with Julia 1.12). They use only the standard library (`Libdl`, `Test`, `SHA`).
-- A separately built full NLopt, only for the two parity tests.
+- A separately built full NLopt, only for the parity tests.
 
 ## Build
 
@@ -74,6 +80,7 @@ julia test_parity.jl               # compare against full NLopt (see note below)
 julia test_upstream.jl             # upstream NLopt's bounded test functions
 julia test_constrained_parity.jl   # constrained, bit-for-bit against full NLopt
 julia test_process_checkpoint_constrained.jl  # constrained resume in a new process, bit-for-bit
+julia test_stop_parity.jl          # stop tolerances set, bit-for-bit against full NLopt
 ```
 
 ### Parity test dependency
@@ -88,11 +95,12 @@ cmake -S nlopt -B nlopt/build -DNLOPT_PYTHON=OFF -DNLOPT_OCTAVE=OFF \
 cmake --build nlopt/build
 ```
 
-Set its path explicitly for both parity suites:
+Set its path explicitly for the parity suites:
 
 ```bash
 FULL_NLOPT_LIB=/path/to/libnlopt.dylib julia test_parity.jl
 FULL_NLOPT_LIB=/path/to/libnlopt.dylib julia test_constrained_parity.jl
+FULL_NLOPT_LIB=/path/to/libnlopt.dylib julia test_stop_parity.jl
 ```
 
 Use `.so` on Linux. An unset variable or missing file produces a clear error before any
@@ -116,6 +124,16 @@ it must differ, or the test could not see the dual solver. Set
 write every evaluation as text. Bit-for-bit agreement needs both libraries
 built with `-ffp-contract=off`. Upstream NLopt sets this by default, and so
 does this library's CMake (`DISABLE_FP_CONTRACT`).
+
+`test_stop_parity.jl` is as strict, with the stop tolerances set:
+`xtol_rel`, `xtol_abs`, `x_weights`, `ftol_rel` and `ftol_abs` on the
+problem, and `ftol_rel` and `xtol_rel` on the dual, for both the MMA dual and
+the L-BFGS dual (selected in full NLopt with its `dual_algorithm` parameter).
+It includes a problem with components held at a bound of 0, which only an L1
+`xtol_rel` test can stop, and problems whose dual stops at a different
+iteration if its `ftol_rel` test is relative to `max(|f|, |oldf|)` instead of
+the mean. Every evaluation, gradients included, is hashed; `SPARITY_DUMP=<dir>`
+writes them as text.
 
 ## Library design note
 
