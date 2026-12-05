@@ -129,8 +129,9 @@ does this library's CMake (`DISABLE_FP_CONTRACT`).
 `xtol_rel`, `xtol_abs`, `x_weights`, `ftol_rel` and `ftol_abs` on the
 problem, and `ftol_rel` and `xtol_rel` on the dual, for both the MMA dual and
 the L-BFGS dual (selected in full NLopt with its `dual_algorithm` parameter).
-It includes a problem with components held at a bound of 0, which only an L1
-`xtol_rel` test can stop, and problems whose dual stops at a different
+It includes a problem with components held at a bound of 0, which NLopt's
+`xtol_rel` test (on the L1 norm of the whole step) stops and a per-component
+relative test never does, and problems whose dual stops at a different
 iteration if its `ftol_rel` test is relative to `max(|f|, |oldf|)` instead of
 the mean. Every evaluation, gradients included, is hashed; `SPARITY_DUMP=<dir>`
 writes them as text.
